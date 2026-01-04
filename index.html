@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ku">
+<head>
+<meta charset="UTF-8">
+<title>سیستەمی کرین و فرۆشتنی دۆلار</title>
+<style>
+body{font-family:system-ui;background:#f4f4f4;padding:15px}
+.container{max-width:520px;margin:auto;background:#fff;padding:15px;border-radius:10px}
+input,select,button{width:100%;padding:10px;margin:6px 0;font-size:16px}
+button{background:#4CAF50;color:#fff;border:none;border-radius:6px}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{border:1px solid #ccc;padding:6px;text-align:center}
+.green{color:green;font-weight:bold}
+.red{color:red;font-weight:bold}
+.delete{background:red;color:#fff;border:none;padding:5px 8px;border-radius:5px}
+.summary{background:#eee;padding:10px;border-radius:8px;margin-top:10px}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h2>سیستەمی کرین و فرۆشتنی دۆلار</h2>
+
+<select id="type">
+  <option value="buy">کرین</option>
+  <option value="sell">فرۆشتن</option>
+</select>
+
+<input id="usd" type="number" placeholder="بڕی USD">
+<input id="rate" type="number" placeholder="نرخی ١٠٠ دۆلار (دینار)">
+
+<button onclick="addTrade()">تۆمارکردن</button>
+
+<div class="summary">
+<b>کۆی قازانج / زەرەر:</b>
+<div id="total">0</div>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>سرینەوە</th>
+<th>قازانج/زەرەر</th>
+<th>نرخی ١٠٠</th>
+<th>USD</th>
+<th>جۆر</th>
+<th>بەروار</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+
+</div>
+
+<script>
+let trades = [];
+let inventory = [];
+
+function addTrade(){
+  const type = typeEl().value;
+  const usd = +usdEl().value;
+  const rate = +rateEl().value;
+
+  if(!usd || !rate) return alert("خانەکان پڕ بکە");
+
+  if(type==="sell" && inventory.length===0){
+    return alert("هیچ کرینێک نییە بۆ فرۆشتن");
+  }
+
+  const date = new Date().toISOString().split("T")[0];
+  let profit = 0;
+
+  if(type==="buy"){
+    inventory.push({usd, rate});
+  }else{
+    let remain = usd;
+
+    while(remain>0 && inventory.length>0){
+      let item = inventory[0];
+      let used = Math.min(item.usd, remain);
+
+      // ✔️ فرۆشتن: نرخی فرۆشتن - نرخی کرین
+      profit += (item.rate - rate) * (used/100);
+
+      item.usd -= used;
+      remain -= used;
+      if(item.usd===0) inventory.shift();
+    }
+  }
+
+  trades.push({type,usd,rate,profit,date});
+  render();
+}
+
+function render(){
+  const tb = document.getElementById("tbody");
+  tb.innerHTML="";
+  let total=0;
+
+  trades.forEach((t,i)=>{
+    total+=t.profit;
+    tb.innerHTML+=`
+    <tr>
+      <td><button class="delete" onclick="removeTrade(${i})">✖</button></td>
+      <td class="${t.profit<0?'red':'green'}">${t.profit.toLocaleString()}</td>
+      <td>${t.rate}</td>
+      <td>${t.usd}</td>
+      <td>${t.type==="buy"?"کرین":"فرۆشتن"}</td>
+      <td>${t.date}</td>
+    </tr>`;
+  });
+
+  document.getElementById("total").innerText=total.toLocaleString();
+}
+
+function removeTrade(i){
+  trades.splice(i,1);
+  rebuild();
+}
+
+function rebuild(){
+  inventory=[];
+  trades.forEach(t=>{
+    t.profit=0;
+    if(t.type==="buy"){
+      inventory.push({usd:t.usd,rate:t.rate});
+    }else{
+      let r=t.usd;
+      while(r>0 && inventory.length>0){
+        let it=inventory[0];
+        let u=Math.min(it.usd,r);
+        t.profit+=(it.rate-t.rate)*(u/100);
+        it.usd-=u;
+        r-=u;
+        if(it.usd===0) inventory.shift();
+      }
+    }
+  });
+  render();
+}
+
+const typeEl=()=>document.getElementById("type");
+const usdEl=()=>document.getElementById("usd");
+const rateEl=()=>document.getElementById("rate");
+</script>
+
+</body>
+</html>
